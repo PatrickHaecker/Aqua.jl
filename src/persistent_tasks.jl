@@ -63,6 +63,39 @@ end
 await_persistent_tasks_check(verdict::Bool, tmax) = verdict
 await_persistent_tasks_check(handle, tmax) = !await_precompile_wrapper(handle, tmax)
 
+function _launch_persistent_tasks(
+    package::PkgId;
+    broken::Bool = false,
+    expr::Expr = quote end,
+    tmax = 30,
+)
+    launched = launch_persistent_tasks_check(package; expr)
+    return (; launched, broken, tmax)
+end
+
+function _await_persistent_tasks(launch_task)
+    pending = fetch(launch_task)
+    has = await_persistent_tasks_check(pending.launched, pending.tmax)
+    return (; has, broken = pending.broken)
+end
+
+function _report_persistent_tasks(result)
+    if result.broken
+        @test_broken !result.has
+    else
+        @test !result.has
+    end
+end
+
+function _stop_persistent_tasks(launch_task)
+    pending = try
+        fetch(launch_task)
+    catch
+        return
+    end
+    stop_precompile_wrapper(pending.launched)
+end
+
 """
     Aqua.find_persistent_tasks_deps(package; kwargs...)
 
