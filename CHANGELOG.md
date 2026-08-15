@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Make `test_piracy` check modules recursively for type piracy. This may result in failures for downstream users. ([#377])
 - On Julia 1.13 and later, `find_persistent_tasks_deps` checks the dependencies
   concurrently. ([#315])
+- `test_all` runs its subprocess-based checks concurrently. ([#315])
 
 ## Version [v0.8.16] - 2026-06-05
 
