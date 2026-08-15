@@ -60,48 +60,48 @@ function test_all(
     persistent_tasks = true,
     undocumented_names = false,
 )
-    if ambiguities !== false
+    if enabled(ambiguities)
         @testset "Method ambiguity" begin
             test_ambiguities([testtarget]; askwargs(ambiguities)...)
         end
     end
-    if unbound_args !== false
+    if enabled(unbound_args)
         @testset "Unbound type parameters" begin
             test_unbound_args(testtarget; askwargs(unbound_args)...)
         end
     end
-    if undefined_exports !== false
+    if enabled(undefined_exports)
         @testset "Undefined exports" begin
             test_undefined_exports(testtarget; askwargs(undefined_exports)...)
         end
     end
-    if project_extras !== false
+    if enabled(project_extras)
         @testset "Compare Project.toml and test/Project.toml" begin
             isempty(askwargs(project_extras)) || error("Keyword arguments not supported")
             test_project_extras(testtarget)
         end
     end
-    if stale_deps !== false
+    if enabled(stale_deps)
         @testset "Stale dependencies" begin
             test_stale_deps(testtarget; askwargs(stale_deps)...)
         end
     end
-    if deps_compat !== false
+    if enabled(deps_compat)
         @testset "Compat bounds" begin
             test_deps_compat(testtarget; askwargs(deps_compat)...)
         end
     end
-    if piracies !== false
+    if enabled(piracies)
         @testset "Piracy" begin
             test_piracies(testtarget; askwargs(piracies)...)
         end
     end
-    if persistent_tasks !== false
+    if enabled(persistent_tasks)
         @testset "Persistent tasks" begin
             test_persistent_tasks(testtarget; askwargs(persistent_tasks)...)
         end
     end
-    if undocumented_names !== false
+    if enabled(undocumented_names)
         @testset "Undocumented names" begin
             isempty(askwargs(undocumented_names)) ||
                 error("Keyword arguments not supported")
