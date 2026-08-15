@@ -64,6 +64,23 @@ end
     end
 end
 
+@testset "test_all plumbing" begin
+    Aqua._report_persistent_tasks((; has = false, broken = false))
+    Aqua._report_persistent_tasks((; has = true, broken = true))
+
+    if Base.VERSION >= v"1.10-"
+        launch = Threads.@spawn Aqua._launch_persistent_tasks(getid("TransientTask"))
+        @test !Aqua._await_persistent_tasks(launch).has
+        Aqua._stop_persistent_tasks(launch)
+
+        # A check that never launched raises when awaited, but not when stopped.
+        failed = Threads.@spawn error("launch failed")
+        @test_throws TaskFailedException Aqua._await_persistent_tasks(failed)
+        @test Aqua._stop_persistent_tasks(failed) === nothing
+    end
+    filter!(str -> !occursin("PersistentTasks", str), LOAD_PATH)
+end
+
 @testset "precompilation failure is reported as an error" begin
     if Base.VERSION >= v"1.10-"
         # A package that fails to precompile must be reported as a
