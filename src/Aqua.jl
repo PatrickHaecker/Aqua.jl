@@ -60,9 +60,46 @@ function test_all(
     persistent_tasks = true,
     undocumented_names = false,
 )
+    # Launch subprocess-based checks together, then record their Test results on
+    # this task. Persistent-task setup runs first because it changes Pkg state
+    # that the other checks read when launching their subprocesses.
+    persistent_tasks_launch = enabled(persistent_tasks) ?
+        Threads.@spawn(_launch_persistent_tasks(
+            PkgId(testtarget);
+            askwargs(persistent_tasks)...,
+        )) : nothing
+    ambiguities_task = nothing
+    stale_deps_task = nothing
+    persistent_tasks_task = nothing
+    tasks = Task[]
+    try
+        persistent_tasks_launch === nothing ||
+            timedwait(() -> istaskdone(persistent_tasks_launch), Inf)
+        ambiguities_task = enabled(ambiguities) ?
+            Threads.@spawn(_result_ambiguities(
+                aspkgids([testtarget]);
+                askwargs(ambiguities)...,
+            )) : nothing
+        stale_deps_task = enabled(stale_deps) ?
+            Threads.@spawn(find_stale_deps(
+                aspkgid(testtarget);
+                askwargs(stale_deps)...,
+            )) : nothing
+        persistent_tasks_task = persistent_tasks_launch === nothing ? nothing :
+            Threads.@spawn(_await_persistent_tasks(persistent_tasks_launch))
+        append!(tasks, filter(!isnothing, [
+            ambiguities_task, stale_deps_task, persistent_tasks_task
+        ]))
+        timedwait(() -> all(istaskdone, tasks), Inf)
+    finally
+        persistent_tasks_launch === nothing ||
+            _stop_persistent_tasks(persistent_tasks_launch)
+        timedwait(() -> all(istaskdone, tasks), Inf)
+    end
+
     if enabled(ambiguities)
         @testset "Method ambiguity" begin
-            test_ambiguities([testtarget]; askwargs(ambiguities)...)
+            _report_ambiguities(fetch(ambiguities_task))
         end
     end
     if enabled(unbound_args)
@@ -83,7 +120,8 @@ function test_all(
     end
     if enabled(stale_deps)
         @testset "Stale dependencies" begin
-            test_stale_deps(testtarget; askwargs(stale_deps)...)
+            stale = fetch(stale_deps_task)
+            @test isempty(stale)
         end
     end
     if enabled(deps_compat)
@@ -98,7 +136,7 @@ function test_all(
     end
     if enabled(persistent_tasks)
         @testset "Persistent tasks" begin
-            test_persistent_tasks(testtarget; askwargs(persistent_tasks)...)
+            _report_persistent_tasks(fetch(persistent_tasks_task))
         end
     end
     if enabled(undocumented_names)
