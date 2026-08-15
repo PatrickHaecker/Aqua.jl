@@ -76,12 +76,18 @@ function find_persistent_tasks_deps(package::PkgId; kwargs...)
     root_project_path, found = root_project_toml(package)
     found || error("Unable to locate Project.toml")
     prj = TOML.parsefile(root_project_path)
-    deps = get(prj, "deps", Dict{String,Any}())
-    filter!(deps) do (name, uuid)
-        id = PkgId(UUID(uuid), name)
-        return has_persistent_tasks(id; kwargs...)
+    deps = collect(get(prj, "deps", Dict{String,Any}()))
+    # Julia 1.12 and earlier cannot instantiate environments concurrently.
+    ntasks = if VERSION >= v"1.13-"
+        max(1, min(length(deps), Sys.CPU_THREADS))
+    else
+        1
     end
-    return String[name for (name, _) in deps]
+    results = asyncmap(deps; ntasks = ntasks) do (name, uuid)
+        id = PkgId(UUID(uuid), name)
+        return name => has_persistent_tasks(id; kwargs...)
+    end
+    return String[name for (name, hastasks) in results if hastasks]
 end
 
 function find_persistent_tasks_deps(package::Module; kwargs...)
